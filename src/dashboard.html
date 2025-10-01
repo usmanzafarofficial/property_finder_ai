@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard | RealEstatePro</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo">RealEstatePro</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="listings.html">Listings</a></li>
+                <li><a href="agents.html">Agents</a></li>
+                <li><a href="contact.html">Contact</a></li>
+            </ul>
+        </div>
+    </nav>
+    <div class="container dashboard-container">
+        <h3 id="username-display" class="dashboard-welcome"></h3>
+        <section class="dashboard-section">
+            <h2 class="dashboard-heading">Upload New Property</h2>
+            <form id="propertyForm" enctype="multipart/form-data" class="contact-form dashboard-form">
+                <input type="text" name="title" placeholder="Title" required />
+                <input type="text" name="price" placeholder="Price" required />
+                <textarea name="description" placeholder="Description" required></textarea>
+                <input type="file" name="image" accept="image/*" required />
+                <button type="submit" class="btn">Upload Property</button>
+            </form>
+        </section>
+        <section class="dashboard-section">
+            <h2 class="dashboard-heading">Your Properties</h2>
+            <main id="user-properties" class="property-list"></main>
+        </section>
+        <section class="dashboard-section">
+            <h2 class="dashboard-heading">My Bookings</h2>
+            <main id="my-bookings" class="property-list"></main>
+            <p id="bookings-empty" class="empty-state" style="display:none;">No bookings yet.</p>
+        </section>
+        <section class="dashboard-section" id="owner-bookings-section" style="display:none;">
+            <h2 class="dashboard-heading" id="owner-bookings-title" style="display:none;">Bookings On My Listings</h2>
+            <main id="owner-bookings" class="property-list" style="display:none;"></main>
+        </section>
+        <section class="dashboard-section" id="admin-bookings-section" style="display:none;">
+            <h2 class="dashboard-heading" id="admin-bookings-title" style="display:none;">Admin: All Bookings</h2>
+            <main id="admin-bookings" class="property-list" style="display:none;"></main>
+        </section>
+        <section class="dashboard-section">
+            <h2 class="dashboard-heading">All Listings</h2>
+            <main id="property-list" class="property-list"></main>
+        </section>
+    </div>
+    <script src="scripts/app.js"></script>
+    <script>
+
+    // Upload property
+    document.getElementById('propertyForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        const token = localStorage.getItem('token');
+        const res = await fetch('http://localhost:5000/api/properties', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alert('Property uploaded!');
+            loadUserProperties();
+            this.reset();
+        } else {
+            alert(data.error);
+        }
+    });
+
+    // Load user's properties (owner-only)
+    async function loadUserProperties() {
+        const token = localStorage.getItem('token');
+        const res = await fetch('http://localhost:5000/api/properties/mine', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const properties = await res.json();
+        const container = document.getElementById('user-properties');
+        container.innerHTML = '';
+        (properties || []).forEach(prop => {
+            const imgSrc = prop.imageUrl?.startsWith('/uploads') ? `http://localhost:5000${prop.imageUrl}` : (prop.imageUrl || '');
+            const card = document.createElement('div');
+            card.className = 'property-card';
+            card.innerHTML = `
+                <img src="${imgSrc}" alt="${prop.title}">
+                <div style="padding:0 16px;">
+                    <div class="property-title">${prop.title}</div>
+                    <div class="property-price">${prop.price}</div>
+                    <div class="property-description">${prop.description}</div>
+                    <button onclick="deleteProperty('${prop._id}')">Delete</button>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // Delete property (owner-only; server enforces)
+    async function deleteProperty(id) {
+        if (!confirm('Delete this property?')) return;
+        const token = localStorage.getItem('token');
+        const res = await fetch(`http://localhost:5000/api/properties/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alert('Deleted!');
+            loadUserProperties();
+        } else {
+            alert(data.error || 'Delete failed');
+        }
+    }
+
+    // Check login status and fetch user info
+    async function getCurrentUser() {
+        const token = localStorage.getItem('token');
+        if (!token) return null;
+        const res = await fetch('http://localhost:5000/api/auth/me', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) return await res.json();
+        return null;
+    }
+
+    // Fetch and display all listings (public)
+    async function loadListings() {
+        const res = await fetch('http://localhost:5000/api/properties');
+        const listings = await res.json();
+        const listContainer = document.getElementById('property-list');
+        if (!listContainer) return;
+        listContainer.innerHTML = '';
+        (listings || []).forEach(listing => {
+            const imgSrc = listing.imageUrl?.startsWith('/uploads') ? `http://localhost:5000${listing.imageUrl}` : (listing.imageUrl || '');
+            listContainer.innerHTML += `
+                <div class="property-card">
+                    <img src="${imgSrc}" alt="${listing.title}">
+                    <div style="padding: 0 16px;">
+                        <div class="property-title">${listing.title}</div>
+                        <div class="property-price">${listing.price}</div>
+                        <div class="property-description">${listing.description}</div>
+                        <button onclick="bookProperty('${listing._id}')">Book Now</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    // Load current user's bookings
+    async function loadMyBookings() {
+        const token = localStorage.getItem('token');
+        const list = document.getElementById('my-bookings');
+        const empty = document.getElementById('bookings-empty');
+        if (!list) return;
+        list.innerHTML = '';
+        empty.style.display = 'none';
+        try {
+            const res = await fetch('http://localhost:5000/api/bookings/mine', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error('Failed to load bookings');
+            const bookings = await res.json();
+            if (!Array.isArray(bookings) || bookings.length === 0) {
+                empty.style.display = 'block';
+                return;
+            }
+            bookings.forEach(b => {
+                const p = b.property || {};
+                const imgSrc = p.imageUrl?.startsWith('/uploads') ? `http://localhost:5000${p.imageUrl}` : (p.imageUrl || '');
+                const bookedOn = b.createdAt ? new Date(b.createdAt).toLocaleDateString() : '';
+                const preferred = b.preferredDate ? new Date(b.preferredDate).toLocaleDateString() : '';
+                list.innerHTML += `
+                    <div class="property-card">
+                        <img src="${imgSrc}" alt="${p.title || ''}">
+                        <div class="property-content">
+                            <div class="property-title">${p.title || ''}</div>
+                            <div class="property-price">${p.price ?? ''}</div>
+                            <div class="property-description">${p.description || ''}</div>
+                            <div class="property-meta">Booked on ${bookedOn}</div>
+                            <div class="property-meta">Contact: ${b.contactNumber || ''}</div>
+                            ${b.message ? `<div class="property-meta">Note: ${b.message}</div>` : ''}
+                            ${preferred ? `<div class="property-meta">Preferred Date: ${preferred}</div>` : ''}
+                            <button onclick="deleteBooking('${b._id}')">Cancel</button>
+                        </div>
+                    </div>
+                `;
+            });
+        } catch (err) {
+            empty.textContent = 'Unable to load bookings.';
+            empty.style.display = 'block';
+        }
+    }
+
+    // Admin: load all bookings
+    async function loadAllBookings() {
+        const token = localStorage.getItem('token');
+        const list = document.getElementById('admin-bookings');
+        const title = document.getElementById('admin-bookings-title');
+        if (!list || !title) return;
+        list.innerHTML = '';
+        try {
+            const res = await fetch('http://localhost:5000/api/bookings', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) return; // not admin or error
+            const bookings = await res.json();
+            title.style.display = 'block';
+            list.style.display = 'grid';
+            (bookings || []).forEach(b => {
+                const p = b.property || {};
+                const u = b.user || {};
+                const imgSrc = p.imageUrl?.startsWith('/uploads') ? `http://localhost:5000${p.imageUrl}` : (p.imageUrl || '');
+                const bookedOn = b.createdAt ? new Date(b.createdAt).toLocaleString() : '';
+                const preferred = b.preferredDate ? new Date(b.preferredDate).toLocaleDateString() : '';
+                list.innerHTML += `
+                    <div class="property-card">
+                        <img src="${imgSrc}" alt="${p.title || ''}">
+                        <div class="property-content">
+                            <div class="property-title">${p.title || ''}</div>
+                            <div class="property-price">${p.price ?? ''}</div>
+                            <div class="property-description">${p.description || ''}</div>
+                            ${p.owner ? `<div class=\"property-meta\">Listed by: ${p.owner.username || ''}</div>` : ''}
+                            <div class="property-meta">Booked by: ${u.username || ''} (${u.email || ''})</div>
+                            <div class="property-meta">Contact: ${b.contactNumber || ''}</div>
+                            ${b.message ? `<div class="property-meta">Note: ${b.message}</div>` : ''}
+                            ${preferred ? `<div class="property-meta">Preferred Date: ${preferred}</div>` : ''}
+                            <div class="property-meta">On: ${bookedOn}</div>
+                            <button onclick="adminDeleteBooking('${b._id}')">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+        } catch (err) {
+            // ignore
+        }
+    }
+
+    // Owner: bookings for my listings
+    async function loadOwnerBookings() {
+        const token = localStorage.getItem('token');
+        const list = document.getElementById('owner-bookings');
+        const title = document.getElementById('owner-bookings-title');
+        if (!list || !title) return;
+        list.innerHTML = '';
+        try {
+            const res = await fetch('http://localhost:5000/api/bookings/for-my-listings', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) return;
+            const bookings = await res.json();
+            if (!Array.isArray(bookings) || bookings.length === 0) return;
+            title.style.display = 'block';
+            list.style.display = 'grid';
+            bookings.forEach(b => {
+                const p = b.property || {};
+                const u = b.user || {};
+                const imgSrc = p.imageUrl?.startsWith('/uploads') ? `http://localhost:5000${p.imageUrl}` : (p.imageUrl || '');
+                const bookedOn = b.createdAt ? new Date(b.createdAt).toLocaleString() : '';
+                const preferred = b.preferredDate ? new Date(b.preferredDate).toLocaleDateString() : '';
+                list.innerHTML += `
+                    <div class="property-card">
+                        <img src="${imgSrc}" alt="${p.title || ''}">
+                        <div class="property-content">
+                            <div class="property-title">${p.title || ''}</div>
+                            <div class="property-price">${p.price ?? ''}</div>
+                            <div class="property-description">${p.description || ''}</div>
+                            <div class="property-meta">Booked by: ${u.username || ''} (${u.email || ''})</div>
+                            <div class="property-meta">Contact: ${b.contactNumber || ''}</div>
+                            ${b.message ? `<div class="property-meta">Note: ${b.message}</div>` : ''}
+                            ${preferred ? `<div class="property-meta">Preferred Date: ${preferred}</div>` : ''}
+                            <div class="property-meta">On: ${bookedOn}</div>
+                            <button onclick="adminDeleteBooking('${b._id}')">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+        } catch (err) {
+            // ignore
+        }
+    }
+
+    // Delete booking (owner)
+    async function deleteBooking(id) {
+        if (!confirm('Cancel this booking?')) return;
+        const token = localStorage.getItem('token');
+        const res = await fetch(`http://localhost:5000/api/bookings/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json().catch(()=>({}));
+        if (res.ok) {
+            alert('Booking canceled');
+            loadMyBookings();
+        } else {
+            alert(data.error || 'Cancel failed');
+        }
+    }
+
+    // Delete booking (admin)
+    async function adminDeleteBooking(id) {
+        if (!confirm('Delete this booking?')) return;
+        const token = localStorage.getItem('token');
+        const res = await fetch(`http://localhost:5000/api/bookings/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json().catch(()=>({}));
+        if (res.ok) {
+            alert('Booking deleted');
+            loadAllBookings();
+        } else {
+            alert(data.error || 'Delete failed');
+        }
+    }
+
+    window.onload = async function() {
+        if (!localStorage.getItem('token')) {
+            window.location.href = 'login.html';
+            return;
+        }
+    // Navbar is handled by scripts/app.js (DOMContentLoaded). No need to call updateAuthNav() again here.
+        await loadListings();
+        await loadUserProperties();
+    await loadMyBookings();
+    await loadOwnerBookings();
+        const user = await getCurrentUser();
+        if (user) {
+            document.getElementById('username-display').textContent = `Welcome, ${user.username}`;
+            if (user.isAdmin) {
+                loadAllBookings();
+            }
+        }
+    };
+
+    // Note: bookProperty is provided by scripts/app.js and opens a modal form.
+    </script>
+</body>
+</html>

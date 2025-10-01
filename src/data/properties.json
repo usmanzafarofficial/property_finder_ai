@@ -1,0 +1,37 @@
+[
+    {
+        "id": 1,
+        "title": "Luxury Apartment in Downtown",
+        "price": 750000,
+        "description": "A beautiful luxury apartment located in the heart of downtown with stunning city views.",
+        "image": "images/apartment1.jpg"
+    },
+    {
+        "id": 2,
+        "title": "Cozy Family Home",
+        "price": 450000,
+        "description": "A cozy family home with a spacious backyard, perfect for children and pets.",
+        "image": "images/home1.jpg"
+    },
+    {
+        "id": 3,
+        "title": "Modern Condo",
+        "price": 300000,
+        "description": "A modern condo with open floor plans and high-end finishes, located near shopping and dining.",
+        "image": "images/condo1.jpg"
+    },
+    {
+        "id": 4,
+        "title": "Charming Cottage",
+        "price": 250000,
+        "description": "A charming cottage in a quiet neighborhood, ideal for those seeking peace and tranquility.",
+        "image": "images/cottage1.jpg"
+    },
+    {
+        "id": 5,
+        "title": "Spacious Villa",
+        "price": 1200000,
+        "description": "A spacious villa with luxurious amenities and a private pool, perfect for entertaining guests.",
+        "image": "images/villa1.jpg"
+    }
+]

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Register | RealEstatePro</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <style>
+        :root { --primary: #e67e22; --primary-dark: #cf711f; --text: #2f3941; --muted: #6b7c87; --bg: #f6f8fb; }
+        body { background: radial-gradient(1200px 500px at 10% 10%, #ffffff 20%, #f7fafc 60%, #eef3f8 100%); }
+
+        .auth-card {
+            background: #fff;
+            border-radius: 14px;
+            border: 1px solid rgba(2, 6, 12, 0.06);
+            box-shadow: 0 10px 30px rgba(2, 6, 12, 0.06);
+            padding: 32px 26px;
+            margin: 72px auto;
+            max-width: 420px;
+        }
+        .auth-card h2 {
+            text-align: center;
+            margin-bottom: 8px;
+            color: #1f2a33;
+            letter-spacing: 0.2px;
+        }
+        .auth-card p.subtitle {
+            text-align: center;
+            margin: 0 0 18px 0;
+            color: var(--muted);
+            font-size: 0.96em;
+        }
+        .auth-card form { display: flex; flex-direction: column; gap: 14px; }
+        .auth-card input, .auth-card button { font-size: 1rem; }
+        .auth-card input {
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid #d9e2ec;
+            background: #fff;
+            color: var(--text);
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .auth-card input::placeholder { color: #98a6b3; }
+        .auth-card input:focus {
+            outline: none;
+            border-color: #b6c6d6;
+            box-shadow: 0 0 0 4px rgba(230, 126, 34, 0.12);
+        }
+        .auth-card button {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 14px;
+            cursor: pointer;
+            font-weight: 600;
+            letter-spacing: .2px;
+            transition: background .15s ease, transform .06s ease;
+        }
+        .auth-card button:hover { background: var(--primary-dark); }
+        .auth-card button:active { transform: translateY(1px); }
+        .auth-card .error { color: #d32f2f; font-size: 0.95em; margin-top: 2px; min-height: 1.2em; }
+        .auth-card .success { color: #388e3c; font-size: 0.95em; margin-top: 2px; min-height: 1.2em; }
+        .auth-card a { color: var(--primary); text-decoration: none; }
+        .auth-card a:hover { text-decoration: underline; }
+        @media (max-width: 600px) {
+            .auth-card { padding: 20px 14px; margin: 40px 12px; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo">RealEstatePro</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="listings.html">Listings</a></li>
+                <li><a href="agents.html">Agents</a></li>
+                <li><a href="contact.html">Contact</a></li>
+            </ul>
+        </div>
+    </nav>
+    <div class="auth-card">
+        <h2>Register</h2>
+        <p class="subtitle">Create your account to start listing and booking properties.</p>
+        <form id="registerForm" autocomplete="off">
+            <input type="text" name="username" placeholder="Username" required aria-label="Username" />
+            <input type="email" name="email" placeholder="Email" required aria-label="Email" />
+            <input type="password" name="password" placeholder="Password" required aria-label="Password" />
+            <button type="submit">Register</button>
+            <div id="registerError" class="error"></div>
+            <div id="registerSuccess" class="success"></div>
+        </form>
+        <div style="text-align:center;margin-top:18px;">
+            <a href="login.html">Already have an account? Login</a>
+        </div>
+    </div>
+    <script>
+    document.getElementById('registerForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        document.getElementById('registerError').textContent = '';
+        document.getElementById('registerSuccess').textContent = '';
+        const formData = new FormData(this);
+        try {
+            const res = await fetch('http://localhost:5000/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: formData.get('username'),
+                    email: formData.get('email'),
+                    password: formData.get('password')
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                document.getElementById('registerSuccess').textContent = 'Registration successful! You can now login.';
+                this.reset();
+            } else {
+                document.getElementById('registerError').textContent = data.error || 'Registration failed.';
+            }
+        } catch (err) {
+            document.getElementById('registerError').textContent = 'Server error. Please try again.';
+        }
+    });
+    </script>
+    <script src="scripts/app.js"></script>
+</body>
+</html>
